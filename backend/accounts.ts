@@ -83,6 +83,7 @@ route(
     username: z.string().regex(/^[A-Za-z0-9_]{3,24}$/),
   }),
   async ({ b }) => {
+    check(!prod || (env.SMTP_URL && env.MAIL_FROM), 503, "Registration is unavailable until email is configured");
     const [u] = await q(
       "insert into users(username,email,password_hash) values($1,$2,$3) returning id,email",
       [b.username, b.email.toLowerCase(), await derive(b.password)],
@@ -132,6 +133,7 @@ route(
   "public",
   z.object({ email }),
   async ({ b }) => {
+    check(!prod || (env.SMTP_URL && env.MAIL_FROM), 503, "Password recovery is unavailable until email is configured");
     const [u] = await q("select id,email,verified from users where email=$1", [
       b.email.toLowerCase(),
     ]);

@@ -7,6 +7,7 @@ import express from "express";
 import { resolve } from "node:path";
 import { z } from "zod";
 await migrate();
+route("get", "/features", "public", null, () => ({ email: !env.NODE_ENV || env.NODE_ENV !== "production" || Boolean(env.SMTP_URL && env.MAIL_FROM) }));
 route("get", "/games", "public", null, () =>
   q(
     "select g.*,coalesce((select json_agg(m) from modes m where m.game=g.id),'[]') modes from games g order by id",

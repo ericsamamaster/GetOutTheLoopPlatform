@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 export const env = process.env,
   prod = env.NODE_ENV === "production";
 if (prod) {
-  const missing = ["DATABASE_URL", "ORIGIN", "SMTP_URL", "MAIL_FROM"].filter(
+  const missing = ["DATABASE_URL", "ORIGIN"].filter(
     (name) => !env[name],
   );
   if (missing.length) throw Error(`Missing production variables: ${missing.join(", ")}`);
@@ -12,6 +12,8 @@ if (prod) {
     throw Error("ORIGIN must be the public HTTPS address");
   if (env.META_MOCK === "true")
     throw Error("META_MOCK must be disabled in production");
+  if (Boolean(env.SMTP_URL) !== Boolean(env.MAIL_FROM))
+    throw Error("Configure SMTP_URL and MAIL_FROM together");
 }
 const db = env.DATABASE_URL
   ? new Sequelize(env.DATABASE_URL, { logging: false })
