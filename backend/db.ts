@@ -1,22 +1,49 @@
-import {Sequelize,QueryTypes} from 'sequelize'
-import {PGlite} from '@electric-sql/pglite'
-import {readFileSync} from 'node:fs'
-export const env=process.env,prod=env.NODE_ENV==='production'
-if(prod&&(!env.DATABASE_URL||!env.ORIGIN?.startsWith('https://')||!env.SMTP_URL||!env.MAIL_FROM||env.META_MOCK==='true'))throw Error('Missing production configuration or unsafe mock')
-const db=env.DATABASE_URL?new Sequelize(env.DATABASE_URL,{logging:false}):null
-const local=db?null:new PGlite(env.NODE_ENV==='test'?'memory://':'.local')
-export type Query=(sql:string,args?:any[])=>Promise<any[]>
-export const q:Query=async(sql,args=[])=>db?db.query(sql,{bind:args,type:QueryTypes.SELECT}):(await local!.query(sql,args)).rows
-export async function tx<T>(fn:(query:Query)=>Promise<T>){
-if(db)return db.transaction(t=>fn((sql,bind=[])=>db.query(sql,{bind,type:QueryTypes.SELECT,transaction:t})))
-return local!.transaction(t=>fn(async(sql,args=[])=>(await t.query(sql,args)).rows))
+import { Sequelize, QueryTypes } from "sequelize";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+export const env = process.env,
+  prod = env.NODE_ENV === "production";
+if (
+  prod &&
+  (!env.DATABASE_URL ||
+    !env.ORIGIN?.startsWith("https://") ||
+    !env.SMTP_URL ||
+    !env.MAIL_FROM ||
+    env.META_MOCK === "true")
+)
+  throw Error("Missing production configuration or unsafe mock");
+const db = env.DATABASE_URL
+  ? new Sequelize(env.DATABASE_URL, { logging: false })
+  : null;
+const local = db
+  ? null
+  : new PGlite(env.NODE_ENV === "test" ? "memory://" : ".local-web");
+export type Query = (sql: string, args?: any[]) => Promise<any[]>;
+export const q: Query = async (sql, args = []) =>
+  db
+    ? db.query(sql, { bind: args, type: QueryTypes.SELECT })
+    : (await local!.query(sql, args)).rows;
+export async function tx<T>(fn: (query: Query) => Promise<T>) {
+  if (db)
+    return db.transaction((t) =>
+      fn((sql, bind = []) =>
+        db.query(sql, { bind, type: QueryTypes.SELECT, transaction: t }),
+      ),
+    );
+  return local!.transaction((t) =>
+    fn(async (sql, args = []) => (await t.query(sql, args)).rows),
+  );
 }
-export async function migrate(){
-await q('create table if not exists migrations(version int primary key)')
-await tx(async run=>{
-await run('lock table migrations in exclusive mode')
-if(!(await run('select * from migrations where version=1')).length){
-for(const sql of readFileSync('backend/migrations/001.sql','utf8').split(';').filter(x=>x.trim()))await run(sql)
-await run('insert into migrations values(1)')
-}})
+export async function migrate() {
+  await q("create table if not exists migrations(version int primary key)");
+  await tx(async (run) => {
+    await run("lock table migrations in exclusive mode");
+    if (!(await run("select * from migrations where version=1")).length) {
+      for (const sql of readFileSync("backend/migrations/001.sql", "utf8")
+        .split(";")
+        .filter((x) => x.trim()))
+        await run(sql);
+      await run("insert into migrations values(1)");
+    }
+  });
 }
