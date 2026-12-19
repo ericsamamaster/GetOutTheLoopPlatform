@@ -78,17 +78,18 @@ route(
   "/auth/register",
   "public",
   z.strictObject({
-    email,
+    email: email.optional(),
     password,
     username: z.string().regex(/^[A-Za-z0-9_]{3,24}$/),
   }),
   async ({ b }) => {
-    check(!prod || (env.SMTP_URL && env.MAIL_FROM), 503, "Registration is unavailable until email is configured");
+    const mailEnabled = !prod || Boolean(env.SMTP_URL && env.MAIL_FROM);
+    check(!mailEnabled || b.email, 400, "Email is required for verification");
     const [u] = await q(
-      "insert into users(username,email,password_hash) values($1,$2,$3) returning id,email",
-      [b.username, b.email.toLowerCase(), await derive(b.password)],
+      "insert into users(username,email,password_hash,verified) values($1,$2,$3,$4) returning id,email",
+      [b.username, mailEnabled ? b.email.toLowerCase() : secret() + '@local.invalid', await derive(b.password), !mailEnabled],
     );
-    await mail(u, "verify");
+    if (mailEnabled) await mail(u, "verify");
   },
 );
 route("post", "/auth/verify-email", "public", z.object({ token }), ({ b }) =>
@@ -102,9 +103,9 @@ route(
   "post",
   "/auth/login",
   "public",
-  z.object({ email, password }),
+  z.object({ email: z.string().min(3).max(254), password }),
   async ({ b, res }) => {
-    const [u] = await q("select * from users where email=$1", [
+    const [u] = await q("select * from users where lower(email)=$1 or lower(username)=$1", [
       b.email.toLowerCase(),
     ]);
     await verify(u, b.password);

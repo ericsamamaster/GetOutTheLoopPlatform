@@ -159,8 +159,10 @@ function About() {
 }
 function Form({ path }: any) {
   const [msg, set] = useState(""),
+    [emailEnabled, setEmailEnabled] = useState(true),
     support = path === "support",
     register = path === "register";
+  useEffect(() => { api('/features').then(x => setEmailEnabled(x.email)).catch(() => {}); }, []);
   return (
     <section className="form">
       <small>GetOutTheLoop</small>
@@ -182,7 +184,10 @@ function Form({ path }: any) {
           </p>
         </details>
       )}
+      {!emailEnabled && register && <p>Register with a username and password. Email verification and password recovery are unavailable for now.</p>}
+      {!emailEnabled && path === 'forgot-password' && <p>Password recovery is unavailable for now.</p>}
       <form
+        hidden={!emailEnabled && path === 'forgot-password'}
         onSubmit={async (e) => {
           e.preventDefault();
           const b: any = Object.fromEntries(new FormData(e.currentTarget));
@@ -208,15 +213,15 @@ function Form({ path }: any) {
             set(
               support
                 ? "Message received."
-                : register || path === "forgot-password"
+                : register && emailEnabled || path === "forgot-password"
                   ? "Check your email."
-                  : "Done. You can now sign in.",
+                  : register ? "Account created. You can now sign in." : "Done. You can now sign in.",
             );
         }}
       >
         {register && <input name="username" required placeholder="Username" />}
-        {!["verify", "reset"].includes(path) && (
-          <input name="email" required type="email" placeholder="Email" />
+        {!["verify", "reset"].includes(path) && (support || emailEnabled || path !== 'register') && (
+          <input name="email" required type={emailEnabled || support || path === 'forgot-password' ? 'email' : 'text'} placeholder={!emailEnabled && path === 'login' ? 'Username' : 'Email'} />
         )}
         {support ? (
           <>
@@ -253,7 +258,7 @@ function Form({ path }: any) {
           <Link to={path === "login" ? "/register" : "/login"}>
             {path === "login" ? "Create account" : "Sign In"}
           </Link>
-          <Link to="/forgot-password">Forgot password?</Link>
+          {emailEnabled && <Link to="/forgot-password">Forgot password?</Link>}
         </div>
       )}
     </section>
