@@ -124,5 +124,49 @@ assert.equal(
   bounds("monthly", new Date("2024-02-29"))[1].toISOString(),
   "2024-03-01T00:00:00.000Z",
 );
+await admin("/admin/users");
+await admin("/admin/events?status=valid");
+await admin("/admin/games", {
+  ...(await a("/games/ricochet")),
+  id: "other",
+  name: "Test game",
+});
+await admin("/admin/modes", {
+  game: "other",
+  id: "pit",
+  name: "Survival",
+  description: "Test",
+  kind: "run",
+});
+await admin("/admin/rules", {
+  game: "other",
+  mode: "pit",
+  version,
+  k: 32,
+  initial: 1000,
+  minimum: 5,
+  placements: 5,
+});
+assert.equal((await a("/games/other/leaderboards/pit")).rows.length, 0);
+const testRun = await a(game + "runs/start", {
+  ...start,
+  requestId: randomUUID(),
+});
+assert.equal(
+  (
+    await a(game + "runs/" + testRun.id + "/finish", {
+      ...data,
+      development: true,
+    })
+  ).status,
+  "rejected",
+);
+await approve(testRun.id, 409);
+await a("/me", { public: true, avatar: "🚀" }, 200, "PATCH");
+assert.ok(!("email" in (await b("/players/Alpha"))));
+await a("/auth/forgot-password", { email: "alpha@test.invalid" });
+const token = readFileSync("outbox/reset-" + A + ".txt", "utf8").split("#")[1];
+await a("/auth/reset-password", { token, password: randomUUID() });
+await a("/me", undefined, 401);
 console.log("Passed", n, "HTTP checks and UTC boundaries");
 server.close();

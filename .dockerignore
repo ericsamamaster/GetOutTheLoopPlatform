@@ -1,0 +1,9 @@
+.git
+.env
+.local*
+node_modules
+frontend/dist
+screens
+outbox
+*.log
+assets/*.png

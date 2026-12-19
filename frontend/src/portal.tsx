@@ -231,6 +231,14 @@ export function Profile({ user }: any) {
         )}{" "}
         minutes played · {d.history.length} verified results
       </p>
+      {self &&
+        Array.from(
+          new Set<string>(
+            d.history
+              .filter((x: any) => x.level || x.after_rating != null)
+              .map((x: any) => x.game + "/" + x.mode),
+          ),
+        ).map((pair) => <Personal key={pair} pair={pair} />)}
       {d.profiles.map((x: any) => (
         <p key={x.game}>
           {x.game} ·{" "}
@@ -367,6 +375,30 @@ export function Profile({ user }: any) {
         </>
       )}
     </section>
+  );
+}
+function Personal({ pair }: { pair: string }) {
+  const [game, mode] = pair.split("/");
+  const base =
+    "/games/" + game + "/leaderboards/" + mode + "?around=me&period=";
+  const all = useData(base + "all_time"),
+    week = useData(base + "weekly"),
+    month = useData(base + "monthly");
+  return (
+    <article>
+      <h3>
+        {game} / {mode}
+      </h3>
+      {[all, week, month].map((data, i) => {
+        const record = data?.rows?.find((x: any) => x.mine);
+        return (
+          <p key={i}>
+            {["All Time", "Weekly", "Monthly"][i]} ·{" "}
+            {record ? "#" + record.rank + " · " + record.score : "Unranked"}
+          </p>
+        );
+      })}
+    </article>
   );
 }
 export function Admin() {

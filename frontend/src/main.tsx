@@ -37,7 +37,7 @@ export async function api(
   if (!r.ok) throw Error(j.error);
   return j.data;
 }
-const nav = {
+const en = {
   "/": "Home",
   "/games": "Games",
   "/leaderboards": "Leaderboards",
@@ -45,6 +45,8 @@ const nav = {
   "/about": "About Us",
   "/support": "Support",
 };
+const locales: Record<string, typeof en> = { en };
+const nav = locales[document.documentElement.lang] || en;
 function Brand() {
   return (
     <Link className="brand" to="/">
