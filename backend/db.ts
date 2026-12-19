@@ -3,15 +3,16 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 export const env = process.env,
   prod = env.NODE_ENV === "production";
-if (
-  prod &&
-  (!env.DATABASE_URL ||
-    !env.ORIGIN?.startsWith("https://") ||
-    !env.SMTP_URL ||
-    !env.MAIL_FROM ||
-    env.META_MOCK === "true")
-)
-  throw Error("Missing production configuration or unsafe mock");
+if (prod) {
+  const missing = ["DATABASE_URL", "ORIGIN", "SMTP_URL", "MAIL_FROM"].filter(
+    (name) => !env[name],
+  );
+  if (missing.length) throw Error(`Missing production variables: ${missing.join(", ")}`);
+  if (!env.ORIGIN!.startsWith("https://"))
+    throw Error("ORIGIN must be the public HTTPS address");
+  if (env.META_MOCK === "true")
+    throw Error("META_MOCK must be disabled in production");
+}
 const db = env.DATABASE_URL
   ? new Sequelize(env.DATABASE_URL, { logging: false })
   : null;
