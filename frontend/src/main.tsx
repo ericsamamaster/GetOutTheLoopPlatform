@@ -50,10 +50,7 @@ const nav = locales[document.documentElement.lang] || en;
 function Brand() {
   return (
     <Link className="brand" to="/">
-      <i />
-      <span>
-        GetOutThe<b>Loop</b>
-      </span>
+      <img src="/assets/brand/logo.svg" alt="GetOutTheLoop" />
     </Link>
   );
 }
@@ -151,7 +148,7 @@ function About() {
       </p>
       <img
         loading="lazy"
-        src="/assets/studio.jpg"
+        src="/assets/brand/banner.svg"
         alt="GetOutTheLoop indie game studio"
       />
     </section>
