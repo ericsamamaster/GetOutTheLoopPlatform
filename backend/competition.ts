@@ -8,7 +8,7 @@ const num = z.int().min(0).max(100000000),
     modified: z.boolean(),
     development: z.boolean(),
   };
-const run = z.strictObject({
+export const run = z.strictObject({
   ...base,
   score: num,
   level: num.min(1),
@@ -347,6 +347,11 @@ route("get", "/players/:name", "public", null, async ({ p, u }) => {
     history: await q(
       "select game,mode,finished,score,level,won,before_rating,after_rating,(body->>'duration')::int duration from events e join results r on r.event=e.id join submissions s using(event,uid) where uid=$1 order by finished desc",
       [id],
+    ),
+    // the best result sent for each solo mode; other players only see it once it has been reviewed
+    bests: await q(
+      "select distinct on(e.game,e.mode) e.game,e.mode,m.name,(s.body->>'score')::int score,(s.body->>'level')::int level,e.finished,e.status from events e join modes m on m.game=e.game and m.id=e.mode join submissions s on s.event=e.id and s.uid=$1 where e.owner_id=$1 and e.kind='run' and (e.status='valid' or ($2::boolean and e.status='pending')) order by e.game,e.mode,(s.body->>'score')::int desc,e.finished",
+      [id, id === u?.id],
     ),
     achievements: await q("select game,name from achievements where uid=$1", [
       id,

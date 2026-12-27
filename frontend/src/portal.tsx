@@ -231,6 +231,22 @@ export function Profile({ user }: any) {
         )}{" "}
         minutes played · {d.history.length} verified results
       </p>
+      {d.bests?.map((x: any) => (
+        <article key={"best" + x.game + x.mode}>
+          <h3>
+            Personal best · {x.name}
+          </h3>
+          <p>
+            {x.score.toLocaleString("en")} points · Level {x.level} ·{" "}
+            {x.finished.slice(0, 10)}
+          </p>
+          <p>
+            {x.status === "valid"
+              ? "Verified"
+              : "Registered · waiting for review before it enters the leaderboard"}
+          </p>
+        </article>
+      ))}
       {self &&
         Array.from(
           new Set<string>(
@@ -324,6 +340,7 @@ export function Profile({ user }: any) {
             ) : (
               <span>Meta linking unavailable</span>
             )}
+            <Link to="/link">Link headset</Link>
             <a download="account.json" href="/api/v1/me/export">
               Export data
             </a>
@@ -373,6 +390,88 @@ export function Profile({ user }: any) {
             </form>
           </details>
         </>
+      )}
+    </section>
+  );
+}
+export function LinkHeadset({ user }: any) {
+  const [msg, set] = useState(""),
+    [done, D] = useState(false),
+    devices = useData(user ? "/me/devices" : "");
+  return (
+    <section className="form">
+      <small>RICOCHET: OVERLOAD</small>
+      <h2>Link your headset</h2>
+      {done ? (
+        <>
+          <p role="status">
+            Headset linked. Your best score in The Pit will appear on your
+            profile.
+          </p>
+          <Link to="/me">Go to my profile →</Link>
+        </>
+      ) : user ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const code = new FormData(e.currentTarget).get("code");
+            try {
+              await api("/accounts/devices", { code });
+              D(true);
+            } catch (err: any) {
+              set(err.message);
+            }
+          }}
+        >
+          <p>
+            In the game open Settings → Profile &amp; More → Web Account, choose
+            Link Account and type the code here.
+          </p>
+          <input
+            name="code"
+            aria-label="Code"
+            required
+            maxLength={12}
+            autoComplete="off"
+            autoCapitalize="characters"
+            placeholder="ABCD-1234"
+          />
+          <button className="primary">Link headset</button>
+          <p role="status">{msg}</p>
+        </form>
+      ) : (
+        <>
+          <p>Sign in first. You will come back to this page to type the code.</p>
+          <div className="actions">
+            <Link
+              to="/login"
+              onClick={() => sessionStorage.setItem("linking", "1")}
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/register"
+              onClick={() => sessionStorage.setItem("linking", "1")}
+            >
+              Create account
+            </Link>
+          </div>
+        </>
+      )}
+      {devices?.linked > 0 && (
+        <div className="actions">
+          <span>
+            {devices.linked} headset{devices.linked > 1 ? "s" : ""} linked
+          </span>
+          <button
+            onClick={() =>
+              confirm("Unlink every headset from this account?") &&
+              action("/me/devices", {}, "DELETE")
+            }
+          >
+            Unlink
+          </button>
+        </div>
       )}
     </section>
   );

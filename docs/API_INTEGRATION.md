@@ -16,3 +16,11 @@ Copiar unity-sdk/LoopClient.cs a Assets/GetOutTheLoop/Online. Requiere UnityEngi
     var started = await api.StartRun(key, "1.0.0", "pit", cancellation);
 
 Deserializar data.id como GUID para FinishRun. Conservar key durante reconexiones. El SDK renueva sesiones activas, limita reintentos y solicita nuevo login tras expiración. Capturar RequestError y cancelación, continuar offline y no bloquear el juego. En Quest, localhost apunta al visor. Usar HTTPS en pruebas físicas. Pendientes compilación Unity, IL2CPP, desconexiones reales y proveedor Meta.
+
+## Enlazar unas gafas y récord personal
+1. El juego llama a POST auth/device/start y muestra data.code (10 minutos). Guarda data.device solo en memoria.
+2. El jugador, con su sesión web, escribe el código en /link (POST accounts/devices).
+3. El juego consulta POST auth/device/claim con device cada pocos segundos. Con status linked recibe token (365 días) y username una sola vez. El token solo sirve para /device y personal-bests, no administra la cuenta.
+4. POST games/ricochet/personal-bests/pit con Bearer, requestId UUID, version 1.0.0 y los campos de un resultado. Solo se guarda si supera el mejor anterior (registered true). Repetir la petición es seguro.
+
+El récord aparece enseguida en el perfil del propio jugador. La clasificación pública sigue exigiendo revisión. DELETE /device desvincula desde las gafas y DELETE me/devices desde la web. Cambiar la contraseña también desvincula.

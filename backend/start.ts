@@ -3,6 +3,7 @@ import "./competition.ts";
 import { app, api, route, spec } from "./http.ts";
 import { q, migrate, env } from "./db.ts";
 import "./accounts.ts";
+import "./devices.ts";
 import express from "express";
 import { resolve } from "node:path";
 import { z } from "zod";

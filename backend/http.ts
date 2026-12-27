@@ -45,6 +45,8 @@ const limit = (n: number) =>
   rateLimit({
     windowMs: 60000,
     limit: n,
+    // a headset waiting for its code asks every few seconds; its key is 256 random bits and the general limit still applies
+    skip: (req) => n < 100 && req.originalUrl === "/api/v1/auth/device/claim",
     message: { error: "Too many requests" },
   });
 api.use(limit(240));
@@ -57,6 +59,7 @@ export const spec: any = {
     securitySchemes: {
       session: { type: "apiKey", in: "cookie", name: "sid" },
       game: { type: "http", scheme: "bearer" },
+      device: { type: "http", scheme: "bearer" },
     },
   },
   paths: {},
@@ -65,7 +68,7 @@ api.get("/openapi.json", (_, res) => res.json(spec));
 export function route(
   method: "get" | "post" | "patch" | "delete",
   path: string,
-  role: "public" | "user" | "admin" | "play",
+  role: "public" | "user" | "admin" | "play" | "device",
   schema: z.ZodType | null,
   fn: (ctx: any) => any,
 ) {
@@ -100,7 +103,9 @@ export function route(
         ? []
         : role === "play"
           ? [{ session: [] }, { game: [] }]
-          : [{ session: [] }],
+          : role === "device"
+            ? [{ device: [] }]
+            : [{ session: [] }],
     requestBody: schema
       ? {
           required: true,
@@ -142,11 +147,15 @@ export function route(
     const [u] = sid
       ? await q(
           "select u.* from users u join tokens t on t.uid=u.id where hash=$1 and kind=$2 and expires>now() and not banned",
-          [hash(sid), bearer ? "game" : "web"],
+          [hash(sid), role === "device" ? "device" : bearer ? "game" : "web"],
         )
       : [];
     if (role !== "public") {
-      check(u && (!bearer || role === "play"), 401, "Sign in required");
+      check(
+        u && (role === "device" ? bearer : !bearer || role === "play"),
+        401,
+        "Sign in required",
+      );
       if (role === "admin")
         check(u.admin, 403, "Administrator access required");
     }

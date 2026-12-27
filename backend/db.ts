@@ -41,12 +41,17 @@ export async function migrate() {
   await q("create table if not exists migrations(version int primary key)");
   await tx(async (run) => {
     await run("lock table migrations in exclusive mode");
-    if (!(await run("select * from migrations where version=1")).length) {
-      for (const sql of readFileSync("backend/migrations/001.sql", "utf8")
+    for (const version of [1, 2]) {
+      if ((await run("select * from migrations where version=$1", [version])).length)
+        continue;
+      for (const sql of readFileSync(
+        "backend/migrations/00" + version + ".sql",
+        "utf8",
+      )
         .split(";")
         .filter((x) => x.trim()))
         await run(sql);
-      await run("insert into migrations values(1)");
+      await run("insert into migrations values($1)", [version]);
     }
   });
 }

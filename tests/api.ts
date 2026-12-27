@@ -162,6 +162,60 @@ assert.equal(
   "rejected",
 );
 await approve(testRun.id, 409);
+// Headset link and personal bests
+function headset(token: string) {
+  return async (path: string, b?: any, status = 200, method = b ? "POST" : "GET") => {
+    const res = await fetch(url + path, {
+      method,
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify(b),
+    });
+    const j = await res.json();
+    assert.equal(res.status, status, path + " " + JSON.stringify(j));
+    n++;
+    return j.data;
+  };
+}
+const guest = client();
+const pair = await guest("/auth/device/start", {});
+assert.match(pair.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+assert.equal((await guest("/auth/device/claim", { device: pair.device })).status, "pending");
+await guest("/accounts/devices", { code: pair.code }, 401);
+await b("/accounts/devices", { code: "AAAA-AAAA" }, 400);
+await b("/accounts/devices", { code: pair.code.toLowerCase().replace("-", " ") });
+await a("/accounts/devices", { code: pair.code }, 400);
+const linked = await guest("/auth/device/claim", { device: pair.device });
+assert.equal(linked.username, "Beta");
+await guest("/auth/device/claim", { device: pair.device }, 404);
+const quest = headset(linked.token);
+assert.equal((await quest("/device")).username, "Beta");
+await quest("/me", undefined, 401);
+await b("/device", undefined, 401);
+const best = game + "personal-bests/pit",
+  record = { ...data, version, requestId: randomUUID(), duration: 600, level: 12, enemies: 90, bosses: 1, combo: 9, score: 5000 };
+await guest(best, record, 401);
+assert.deepEqual(await quest(best, record), { registered: true, best: 5000 });
+assert.deepEqual(await quest(best, record), { registered: false, best: 5000 });
+assert.equal((await quest(best, { ...record, requestId: randomUUID(), score: 4000 })).registered, false);
+assert.equal((await quest(best, { ...record, requestId: randomUUID(), score: 7000 })).best, 7000);
+assert.deepEqual(
+  await quest(best, { ...record, requestId: randomUUID(), score: 9000, development: true }),
+  { registered: false, best: 7000 },
+);
+await quest(best, { ...record, requestId: randomUUID(), score: 9000, version: "0.1" }, 400);
+await quest(game + "personal-bests/story", { ...record, requestId: randomUUID(), score: 9000 }, 400);
+const own = (await b("/players/Beta")).bests;
+assert.deepEqual([own.length, own[0].score, own[0].level, own[0].status], [1, 7000, 12, "pending"]);
+await b("/me", { public: true, avatar: "⚡" }, 200, "PATCH");
+assert.equal((await a("/players/Beta")).bests.length, 0);
+assert.equal((await a(game + "leaderboards/pit")).rows.length, 1);
+const [sent] = await q("select e.id from events e join submissions s on s.event=e.id where s.uid=$1 and (s.body->>'score')::int=7000", [B]);
+await approve(sent.id);
+assert.equal((await a(game + "leaderboards/pit")).rows[0].score, 7000);
+assert.equal((await a("/players/Beta")).bests[0].status, "valid");
+assert.equal((await b("/me/devices")).linked, 1);
+await b("/me/devices", {}, 200, "DELETE");
+await quest("/device", undefined, 401);
 await a("/me", { public: true, avatar: "🚀" }, 200, "PATCH");
 assert.ok(!("email" in (await b("/players/Alpha"))));
 await a("/auth/forgot-password", { email: "alpha@test.invalid" });

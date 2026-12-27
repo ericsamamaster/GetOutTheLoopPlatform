@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./portal.css";
-import { Admin, Profile, Boards } from "./portal";
+import { Admin, Profile, Boards, LinkHeadset } from "./portal";
 export async function api(
   path: string,
   body?: any,
@@ -208,7 +208,11 @@ function Form({ path }: any) {
             set(err.message);
             return;
           }
-          if (path === "login") location.assign("/me");
+          if (path === "login") {
+            const next = sessionStorage.getItem("linking") ? "/link" : "/me";
+            sessionStorage.removeItem("linking");
+            location.assign(next);
+          }
           else
             set(
               support
@@ -405,6 +409,7 @@ function App() {
             />
           ))}
           <Route path="/me" element={<Profile user={user} />} />
+          <Route path="/link" element={<LinkHeadset user={user} />} />
           <Route path="/players/:name" element={<Profile user={user} />} />
           <Route
             path="/admin"
