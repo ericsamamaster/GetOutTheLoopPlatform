@@ -24,3 +24,9 @@ Deserializar data.id como GUID para FinishRun. Conservar key durante reconexione
 4. POST games/ricochet/personal-bests/pit con Bearer, requestId UUID, version 1.0.0 y los campos de un resultado. Solo se guarda si supera el mejor anterior (registered true). Repetir la petición es seguro.
 
 El récord aparece enseguida en el perfil del propio jugador. La clasificación pública sigue exigiendo revisión. DELETE /device desvincula desde las gafas y DELETE me/devices desde la web. Cambiar la contraseña también desvincula.
+
+## Duelos clasificatorios desde las gafas
+1. Los dos juegos calculan la misma clave UUID secreta del partido, que solo viaja entre ellos.
+2. Cada uno envía POST games/ricochet/duels/nexus con su token de dispositivo: key, version 1.0.0, side (home anfitrión, away invitado) y result (schema, duration, home, away, disconnect, modified, development).
+3. La respuesta trae status (open falta el otro informe, valid contado, disputed, pending, rejected), change, rating, played, wins y rank. Repetir la misma petición es seguro y sirve para consultar el estado.
+4. GET games/ricochet/duels/nexus devuelve la puntuación propia.

@@ -3,7 +3,7 @@ UTC, lunes y primer día de mes a las 00:00. Fin exclusivo. Se usa finished del 
 
 Pit toma el mayor resultado válido de cada jugador, después mayor nivel y fecha más antigua en empate. Una versión declarada modificada o de desarrollo queda rechazada. Puntuación por segundo, combo, jefes y duración generan señales de revisión. No existe prueba criptográfica de la simulación local.
 
-Nexus requiere dos informes autenticados coincidentes y aprobación independiente. Diferencias de marcador, abandono o duración superior a diez segundos entre informes producen disputa, que solo puede rechazarse. El abandono informado por ambos da la victoria al rival tras revisión. Nunca conceder puntos por una única declaración. Los amistosos no actualizan ELO.
+Nexus requiere dos informes autenticados. Desde las gafas (duels/nexus), si coinciden el ELO se actualiza al momento sin administrador (decisión del propietario, diciembre de 2026). Si difieren en marcador, abandono o más de diez segundos de duración quedan en disputa, que un administrador solo puede rechazar. Un partido a cinco puntos de menos de 15 segundos espera revisión. Un único informe queda abierto y no cuenta. El abandono informado por ambos da la victoria al rival. Los partidos creados por matches/ siguen exigiendo aprobación independiente. Nunca conceder puntos por una única declaración. Los amistosos no actualizan ELO.
 
 ELO inicial 1000, K 32, doble durante las cinco primeras partidas si cualquiera está en colocación. La variación es K multiplicado por resultado menos expectativa logística de escala 400, redondeado y aplicado con signos opuestos. El orden es el de aprobación. La transacción bloquea evento y reglas. No hay reinicio periódico.
 

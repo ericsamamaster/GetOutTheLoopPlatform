@@ -17,7 +17,7 @@ export const run = z.strictObject({
   combo: num,
   extra: z.record(z.string(), z.unknown()).optional(),
 });
-const match = z
+export const match = z
   .strictObject({
     ...base,
     home: num.max(5),
@@ -171,6 +171,65 @@ for (const solo of [true, false]) {
 export function elo(a: number, b: number, win: boolean, k: number) {
   return Math.round(k * ((win ? 1 : 0) - 1 / (1 + 10 ** ((b - a) / 400))));
 }
+// Writes the results of a finished event and, for ranked duels, both ratings. The caller holds the event row.
+export async function settle(sql: any, e: any) {
+  const ids = e.kind === "run" ? [e.owner_id] : [e.owner_id, e.opponent];
+  const inputs = await sql(
+    "select s.* from submissions s join users u on s.uid=u.id where s.event=$1 and not u.banned and u.verified order by uid",
+    [e.id],
+  );
+  check(
+    inputs.length === ids.length &&
+      ids.every((id) => inputs.some((i: any) => i.uid === id)),
+  );
+  const x = inputs.find((i: any) => i.uid === e.owner_id).body;
+  const [r] = await sql(
+    "select * from rules where game=$1 and mode=$2 for update",
+    [e.game, e.mode],
+  );
+  check(r.version === e.version);
+  const ranked = e.kind === "ranked";
+  const ratings = await sql(
+    "select * from ratings where game=$1 and mode=$2 and uid in ($3,$4)",
+    [e.game, e.mode, e.owner_id, e.opponent],
+  );
+  const old = ids.map(
+    (id) =>
+      ratings.find((t: any) => t.uid === id) || {
+        rating: r.initial,
+        played: 0,
+      },
+  );
+  const homeWins =
+    x.disconnect === "away" ||
+    (x.disconnect === "none" && x.home > x.away);
+  const delta = ranked
+    ? elo(
+        old[0].rating,
+        old[1].rating,
+        homeWins,
+        r.k * (old.some((o) => o.played < r.placements) ? 2 : 1),
+      )
+    : 0;
+  for (const [i, id] of ids.entries()) {
+    const win = i ? !homeWins : homeWins,
+      after = old[i].rating + (i ? -delta : delta);
+    await sql("insert into results values($1,$2,$3,$4,$5,$6,$7)", [
+      e.id,
+      id,
+      x.score ?? (i ? x.away : x.home),
+      x.level ?? null,
+      e.kind === "run" ? null : win,
+      ranked ? old[i].rating : null,
+      ranked ? after : null,
+    ]);
+    if (ranked)
+      await sql(
+        "insert into ratings values($1,$2,$3,$4,1,$5) on conflict(game,mode,uid) do update set rating=excluded.rating,played=ratings.played+1,wins=ratings.wins+excluded.wins",
+        [e.game, e.mode, id, after, Number(win)],
+      );
+  }
+}
 route(
   "post",
   "/admin/events/:id",
@@ -197,62 +256,7 @@ route(
         "Independent review required",
       );
       if (b.decision === "valid") {
-        const ids = e.kind === "run" ? [e.owner_id] : [e.owner_id, e.opponent];
-        const inputs = await sql(
-          "select s.* from submissions s join users u on s.uid=u.id where s.event=$1 and not u.banned and u.verified order by uid",
-          [e.id],
-        );
-        check(
-          inputs.length === ids.length &&
-            ids.every((id) => inputs.some((i) => i.uid === id)),
-        );
-        const x = inputs.find((i) => i.uid === e.owner_id).body;
-        const [r] = await sql(
-          "select * from rules where game=$1 and mode=$2 for update",
-          [e.game, e.mode],
-        );
-        check(r.version === e.version);
-        const ranked = e.kind === "ranked";
-        const ratings = await sql(
-          "select * from ratings where game=$1 and mode=$2 and uid in ($3,$4)",
-          [e.game, e.mode, e.owner_id, e.opponent],
-        );
-        const old = ids.map(
-          (id) =>
-            ratings.find((t) => t.uid === id) || {
-              rating: r.initial,
-              played: 0,
-            },
-        );
-        const homeWins =
-          x.disconnect === "away" ||
-          (x.disconnect === "none" && x.home > x.away);
-        const delta = ranked
-          ? elo(
-              old[0].rating,
-              old[1].rating,
-              homeWins,
-              r.k * (old.some((o) => o.played < r.placements) ? 2 : 1),
-            )
-          : 0;
-        for (const [i, id] of ids.entries()) {
-          const win = i ? !homeWins : homeWins,
-            after = old[i].rating + (i ? -delta : delta);
-          await sql("insert into results values($1,$2,$3,$4,$5,$6,$7)", [
-            e.id,
-            id,
-            x.score ?? (i ? x.away : x.home),
-            x.level ?? null,
-            e.kind === "run" ? null : win,
-            ranked ? old[i].rating : null,
-            ranked ? after : null,
-          ]);
-          if (ranked)
-            await sql(
-              "insert into ratings values($1,$2,$3,$4,1,$5) on conflict(game,mode,uid) do update set rating=excluded.rating,played=ratings.played+1,wins=ratings.wins+excluded.wins",
-              [e.game, e.mode, id, after, Number(win)],
-            );
-        }
+        await settle(sql, e);
       }
       await sql("update events set status=$1 where id=$2", [b.decision, e.id]);
       await sql("insert into audit(actor,action,target) values($1,$2,$3)", [

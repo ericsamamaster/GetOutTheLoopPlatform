@@ -41,7 +41,7 @@ export async function migrate() {
   await q("create table if not exists migrations(version int primary key)");
   await tx(async (run) => {
     await run("lock table migrations in exclusive mode");
-    for (const version of [1, 2]) {
+    for (const version of [1, 2, 3]) {
       if ((await run("select * from migrations where version=$1", [version])).length)
         continue;
       for (const sql of readFileSync(

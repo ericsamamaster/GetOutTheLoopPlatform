@@ -213,6 +213,49 @@ const [sent] = await q("select e.id from events e join submissions s on s.event=
 await approve(sent.id);
 assert.equal((await a(game + "leaderboards/pit")).rows[0].score, 7000);
 assert.equal((await a("/players/Beta")).bests[0].status, "valid");
+// Ranked duels: two headsets report the same match, the ranking moves by itself only when they agree
+const { hash } = await import("../backend/http.ts"); // linked directly: the link itself is tested above and /auth is rate limited
+await q("insert into tokens values($1,$2,'device',now()+interval '1 day')", [hash("a".repeat(64)), A]);
+const questA = headset("a".repeat(64));
+const duels = game + "duels/nexus",
+  won = { ...base, duration: 200, home: 5, away: 3, disconnect: "none" },
+  duel = (key: string, side: string, result: any) => ({ key, version, side, result });
+const before = [await questA(duels), await quest(duels)];
+assert.equal(before[0].rating + before[1].rating, 2000);
+let key = randomUUID();
+await guest(duels, duel(key, "home", won), 401);
+await a(duels, duel(key, "home", won), 401);
+assert.equal((await quest(duels, duel(key, "away", won))).status, "open"); // the guest may be first
+assert.equal((await quest(duels, duel(key, "away", won))).status, "open"); // asking again changes nothing
+await quest(duels, duel(key, "home", won), 409); // nobody plays both sides
+assert.deepEqual([(await questA(duels)).rating, (await quest(duels)).rating], [before[0].rating, before[1].rating]);
+const [ra, rb] = [await questA(duels, duel(key, "home", won)), await quest(duels, duel(key, "away", won))];
+assert.deepEqual([ra.status, rb.status], ["valid", "valid"]);
+assert.ok(ra.change > 0 && rb.change === -ra.change);
+assert.deepEqual([ra.rating, rb.rating], [before[0].rating + ra.change, before[1].rating + rb.change]);
+assert.equal(ra.played, before[0].played + 1);
+assert.equal(ra.rank, 1);
+assert.equal((await questA(duels, duel(key, "home", won))).rating, ra.rating); // sent twice, counted once
+await questA(duels, duel(key, "home", { ...won, away: 4 }), 409);
+key = randomUUID(); // they disagree
+await questA(duels, duel(key, "home", won));
+assert.equal((await quest(duels, duel(key, "away", { ...won, home: 3, away: 5 }))).status, "disputed");
+key = randomUUID(); // both at the same moment
+const both = await Promise.all([questA(duels, duel(key, "home", { ...won, home: 1, away: 5 })), quest(duels, duel(key, "away", { ...won, home: 1, away: 5 }))]);
+assert.deepEqual(both.map((r) => r.status).sort(), ["open", "valid"]);
+key = randomUUID(); // the host leaves: both say so, the last point reached only one of them
+await questA(duels, duel(key, "home", { ...won, home: 2, away: 1, disconnect: "home" }));
+const left = await quest(duels, duel(key, "away", { ...won, home: 2, away: 2, disconnect: "home" }));
+assert.ok(left.status === "valid" && left.change > 0);
+key = randomUUID(); // impossible match: a person looks at it
+await questA(duels, duel(key, "home", { ...won, duration: 5 }));
+assert.equal((await quest(duels, duel(key, "away", { ...won, duration: 5 }))).status, "pending");
+key = randomUUID();
+assert.equal((await questA(duels, duel(key, "home", { ...won, development: true }))).status, "rejected");
+await questA(game + "duels/pit", duel(randomUUID(), "home", won), 400);
+await questA(duels, duel(randomUUID(), "home", { ...won, home: 4 }), 400);
+const board = (await a(game + "leaderboards/nexus")).rows;
+assert.equal(board[0].score + board[1].score, 2000);
 assert.equal((await b("/me/devices")).linked, 1);
 await b("/me/devices", {}, 200, "DELETE");
 await quest("/device", undefined, 401);
